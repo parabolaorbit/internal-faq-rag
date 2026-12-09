@@ -1,0 +1,306 @@
+{
+  "original": [
+    {
+      "id": 1,
+      "question": "経費伝票は経費が発生した月以降、いつ起票しても構わないか。",
+      "expected_chapter": 2
+    },
+    {
+      "id": 2,
+      "question": "領収書を紛失した場合、精算はできないのか。",
+      "expected_chapter": 3
+    },
+    {
+      "id": 3,
+      "question": "タクシー代は精算できるか。",
+      "expected_chapter": 4
+    },
+    {
+      "id": 4,
+      "question": "出張申請はいつまでに行う必要があるか。",
+      "expected_chapter": 5
+    },
+    {
+      "id": 5,
+      "question": "5万円を超える物品を立て替えて購入した場合、精算できるか。",
+      "expected_chapter": 7
+    },
+    {
+      "id": 6,
+      "question": "接待費が1人5,000円を超える場合、どうなるか。",
+      "expected_chapter": 6
+    },
+    {
+      "id": 7,
+      "question": "私的な支出は経費として精算できるか。",
+      "expected_chapter": 1
+    },
+    {
+      "id": 8,
+      "question": "紙の申請書で経費精算できるか。",
+      "expected_chapter": 1
+    },
+    {
+      "id": 9,
+      "question": "期限までに承認が完了しなかった伝票はどうなるか。",
+      "expected_chapter": 2
+    },
+    {
+      "id": 10,
+      "question": "期限に間に合わない場合、連絡なしで遅れても精算できるか。",
+      "expected_chapter": 2
+    },
+    {
+      "id": 11,
+      "question": "領収書の宛名はどう書くか。",
+      "expected_chapter": 3
+    },
+    {
+      "id": 12,
+      "question": "電子領収書（PDF）で精算できるか。",
+      "expected_chapter": 3
+    },
+    {
+      "id": 13,
+      "question": "領収書に必要な記載事項は何か。",
+      "expected_chapter": 3
+    },
+    {
+      "id": 14,
+      "question": "定期券の区間にあたる交通費は精算できるか。",
+      "expected_chapter": 4
+    },
+    {
+      "id": 15,
+      "question": "交通費の経路はどう計算するか。",
+      "expected_chapter": 4
+    },
+    {
+      "id": 16,
+      "question": "日帰り出張の日当はいくらか。",
+      "expected_chapter": 5
+    },
+    {
+      "id": 17,
+      "question": "宿泊費の上限を超える場合はどうするか。",
+      "expected_chapter": 5
+    },
+    {
+      "id": 18,
+      "question": "出張報告書はいつまでに提出するか。",
+      "expected_chapter": 5
+    },
+    {
+      "id": 19,
+      "question": "接待を行う前に必要な手続きは何か。",
+      "expected_chapter": 6
+    },
+    {
+      "id": 20,
+      "question": "接待の精算時に伝票へ記録する内容は何か。",
+      "expected_chapter": 6
+    },
+    {
+      "id": 21,
+      "question": "3万円の物品を立て替えて購入した場合、誰の承認が必要か。",
+      "expected_chapter": 7
+    },
+    {
+      "id": 22,
+      "question": "8千円の消耗品を立て替えて購入した場合、誰の承認が必要か。",
+      "expected_chapter": 7
+    },
+    {
+      "id": 23,
+      "question": "物品購入の精算に必要な添付物は何か。",
+      "expected_chapter": 7
+    },
+    {
+      "id": 24,
+      "question": "仮払申請はいつまでに行うか。",
+      "expected_chapter": 8
+    },
+    {
+      "id": 25,
+      "question": "仮払金の精算期限はいつか。",
+      "expected_chapter": 8
+    },
+    {
+      "id": 26,
+      "question": "未精算の仮払金がある場合、新たな仮払いはできるか。",
+      "expected_chapter": 8
+    },
+    {
+      "id": 27,
+      "question": "精算金はいつ振り込まれるか。",
+      "expected_chapter": 9
+    },
+    {
+      "id": 28,
+      "question": "経費の締め日はいつか。",
+      "expected_chapter": 9
+    },
+    {
+      "id": 29,
+      "question": "システムの操作方法が分からない場合、どこに問い合わせるか。",
+      "expected_chapter": 10
+    },
+    {
+      "id": 30,
+      "question": "経費精算のルールが分からない場合、どこに問い合わせるか。",
+      "expected_chapter": 10
+    }
+  ],
+  "paraphrase": [
+    {
+      "id": 1,
+      "question": "使った月のあとで、伝票はいつ出してもいいの？",
+      "expected_chapter": 2
+    },
+    {
+      "id": 2,
+      "question": "レシートをなくしちゃったんだけど、もうお金は戻ってこない？",
+      "expected_chapter": 3
+    },
+    {
+      "id": 3,
+      "question": "タクシー代って経費で落とせる？",
+      "expected_chapter": 4
+    },
+    {
+      "id": 4,
+      "question": "出張に行くとき、申請はいつまでに出せばいい？",
+      "expected_chapter": 5
+    },
+    {
+      "id": 5,
+      "question": "6万円の物を自分の財布で買っちゃった。あとから返してもらえる？",
+      "expected_chapter": 7
+    },
+    {
+      "id": 6,
+      "question": "取引先との食事で1人6,000円かかったらどうなる？",
+      "expected_chapter": 6
+    },
+    {
+      "id": 7,
+      "question": "プライベートで使ったお金も経費にできる？",
+      "expected_chapter": 1
+    },
+    {
+      "id": 8,
+      "question": "紙の用紙で申請してもいい？",
+      "expected_chapter": 1
+    },
+    {
+      "id": 9,
+      "question": "上司のOKが締め切りに間に合わなかった伝票はどうなるの？",
+      "expected_chapter": 2
+    },
+    {
+      "id": 10,
+      "question": "締め切りに間に合わないとき、黙って遅れても大丈夫？",
+      "expected_chapter": 2
+    },
+    {
+      "id": 11,
+      "question": "レシートの宛名は何て書いてもらえばいい？",
+      "expected_chapter": 3
+    },
+    {
+      "id": 12,
+      "question": "PDFでもらった領収書でも申請できる？",
+      "expected_chapter": 3
+    },
+    {
+      "id": 13,
+      "question": "レシートに何が書いてあれば使えるの？",
+      "expected_chapter": 3
+    },
+    {
+      "id": 14,
+      "question": "定期の区間分も交通費として請求できる？",
+      "expected_chapter": 4
+    },
+    {
+      "id": 15,
+      "question": "交通費はどのルートで計算するの？",
+      "expected_chapter": 4
+    },
+    {
+      "id": 16,
+      "question": "日帰りの出張だと、手当はいくらもらえる？",
+      "expected_chapter": 5
+    },
+    {
+      "id": 17,
+      "question": "ホテル代が上限を超えそうなときはどうすればいい？",
+      "expected_chapter": 5
+    },
+    {
+      "id": 18,
+      "question": "出張から帰ってきたら、報告はいつまでに出すの？",
+      "expected_chapter": 5
+    },
+    {
+      "id": 19,
+      "question": "取引先と食事する前に、何か手続きはいる？",
+      "expected_chapter": 6
+    },
+    {
+      "id": 20,
+      "question": "接待のあと、伝票には何を書いておけばいい？",
+      "expected_chapter": 6
+    },
+    {
+      "id": 21,
+      "question": "3万円の備品を立て替えたら、誰にOKをもらうの？",
+      "expected_chapter": 7
+    },
+    {
+      "id": 22,
+      "question": "8千円の文房具を立て替えたら、誰の承認がいる？",
+      "expected_chapter": 7
+    },
+    {
+      "id": 23,
+      "question": "備品を買ったとき、申請には何を付けないといけない？",
+      "expected_chapter": 7
+    },
+    {
+      "id": 24,
+      "question": "前もってお金を出してもらいたいとき、申請はいつまで？",
+      "expected_chapter": 8
+    },
+    {
+      "id": 25,
+      "question": "先にもらったお金は、いつまでに精算すればいい？",
+      "expected_chapter": 8
+    },
+    {
+      "id": 26,
+      "question": "まだ精算していない仮払いがあるけど、もう一度借りられる？",
+      "expected_chapter": 8
+    },
+    {
+      "id": 27,
+      "question": "経費のお金はいつ振り込まれるの？",
+      "expected_chapter": 9
+    },
+    {
+      "id": 28,
+      "question": "経費の締め日っていつ？",
+      "expected_chapter": 9
+    },
+    {
+      "id": 29,
+      "question": "システムの使い方が分からないとき、どこに聞けばいい？",
+      "expected_chapter": 10
+    },
+    {
+      "id": 30,
+      "question": "経費のルールで分からないことがあったら、誰に聞く？",
+      "expected_chapter": 10
+    }
+  ]
+}

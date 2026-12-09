@@ -7,7 +7,7 @@
 - プライベートの勉強用プロジェクト。実務のデータは使っておらず、実際のユーザもいない。
 - 評価対象のコーパスは架空の経費精算マニュアルで、正答もその文書から作っている。データが架空でも、検索と生成の仕組みの評価は本番と同じ形で測れる、という進め方。
 - ポートフォリオの位置づけは「基幹×AIの導入アーキテクト」を目指す実践の第2弾。第1弾はTurbofan異常検知のMLOps構成。
-- 進捗（2026-12-10時点）：Day80まで完了。Day81（PostgreSQL＋pgvector導入）は着手段階で、コードは未push。RetrieverとLLMをつなぐRAGパイプライン統合はDay83以降の予定で未完了。検索側の評価は評価セット60問（原文30問＋言い換え30問）まで実走済みで、Chunkingの採用方式は決定済み（実装は今後）。結果は後述。
+- 進捗（2026-12-10時点）：Day80まで完了。Day81（PostgreSQL＋pgvector導入）は着手段階で、コードは未push。RetrieverとLLMをつなぐRAGパイプライン統合はDay83以降の予定で未完了。Chunkingの採用方式（見出し付与＋箇条書き分割）は実装済みで、評価セット60問（原文30問＋言い換え30問）の再測定で合格条件を満たした。結果は後述。
 
 ## 目標アーキテクチャ
 
@@ -29,7 +29,7 @@
 | LLM | Anthropic Claude API | 実装済み |
 | Embedding | Sentence Transformers（paraphrase-multilingual-MiniLM-L12-v2、384次元、多言語） | 実装済み |
 | 類似度 | Cosine Similarity | 実装済み |
-| Chunking | 見出し付与＋箇条書き分割（採用方式）／Paragraphは比較対象 | 採用決定・実装はPC枠 |
+| Chunking | 見出し付与＋箇条書き分割（採用方式）／Paragraphは比較対象 | 実装済み・60問で再測定済み |
 | VectorDB | PostgreSQL 16 + pgvector | Day81で着手 |
 | DB Driver | psycopg | Day81で設計 |
 | 評価 | Recall@1 / Recall@3 / Recall@5 | 実装済み |
@@ -82,6 +82,7 @@
 | 見出し付与＋箇条書き分割（採用方式） | 0.867 | 0.967 | 1.000 |
 
 - 言い換えでも採用方式がRecall@1で最良（0.867）。30問中2問分の差で断定はできないが、原文・言い換えとも同じ向きのため採用を決めた。R@3の差1問はk=5で解消する（言い換えR@5=1.000）。採用方式で1位を外した4問のうち3問は上位3件内に入り、残る1問（短い質問で正解チャンクも短いケース）も5位のため、上位5件をLLMへ渡す形なら全問が候補に入る。
+- 採用方式を実装し、60問で再測定した（2026-12-10）。実装は `HeadingBulletChunker`（見出し付与＋箇条書き分割、導入文の保持、短いチャンクの結合ルール入り）で、再測定は `scripts/evaluate_chunking.py` が `eval/` の60問とサンプルマニュアルを読む形に差し替えた。結果は原文 R@1=0.967 / R@5=1.000、言い換え R@1=0.867 / R@3=0.967 / R@5=1.000（MRR 0.919）で、合格条件（言い換えR@1≧0.867・R@5=1.000維持）を満たした。原文は実装前の測定（1.000）より1問分下がったが、言い換えは同水準で、短いチャンクの結合により「紙の用紙」の問は5位から4位に改善した。測定は公式ONNXモデル＋平均プーリングで実施しており、PyTorch環境と最終桁まで一致する保証はない。
 - 生成側の評価（AIの回答と正答の差異、検索／生成の切り分け）は、RAG統合が済んでから回す二段構え。検索側のRecall@1だけで最終精度は語らない。
 
 ## 使い方
@@ -120,19 +121,18 @@ copy .env.example .env
 |---|---|---|
 | `ask_llm.py` | Prompt を切り替えて Claude API に質問する（対話式。Prompt の番号を選んでから質問を入力） | `python scripts/ask_llm.py` |
 | `ask_structured.py` | 構造化出力で Claude API に質問する（対話式。質問を入力） | `python scripts/ask_structured.py` |
-| `evaluate_chunking.py` | Chunking 方式の評価（Recall@1 / Recall@3）を実行する（実行するとすぐ評価が走る。評価ケース4件と3方式をハードコード） | `python scripts/evaluate_chunking.py` |
+| `evaluate_chunking.py` | 評価セット60問（`eval/golden60.json`、コーパスは `eval/sample_manual.md`）で Chunking 方式を評価し、Recall@1 / @3 / @5 と MRR を出す。Day80の4問ケースは `eval/day80_cases.json` に履歴として残す | `python scripts/evaluate_chunking.py` |
 
 ### テスト
 
-`pyproject.toml` には pytest の設定（`pythonpath = ["src"]`、`testpaths = ["tests"]`）があるが、`tests/` ディレクトリはリポジトリに存在しないため、現状 `pytest` を実行してもテストは収集できない。`scripts/` 配下の `test_chunking.py` / `test_embedding.py` / `test_similarity.py` / `test_similarity2.py` は各機能の動作確認用スクリプトだが、pytest の設定対象外であり、内容と実行方法は未確認。
+`tests/test_chunker.py` に Chunker の単体テストがある（`pytest` で実行。設定は `pyproject.toml` の `pythonpath = ["src"]`、`testpaths = ["tests"]`）。`scripts/` 配下の `test_chunking.py` / `test_embedding.py` / `test_similarity.py` / `test_similarity2.py` は各機能の動作確認用スクリプトで、pytest の対象外である。
 
 ## 今後の予定
 
-1. 採用方式（見出し付与＋箇条書き分割）の実装。Day81より先に固め、k=5を基準にする。60問で再測定し、言い換えR@1≧0.867・R@5=1.000維持を合格条件とする
-2. Day81の完了確認（PostgreSQL起動、pgvector拡張、384次元Embeddingの保存・読み戻し、重複登録の制御、最低限の自動テスト）
-3. Day82：Vector Similarity SearchとRetrieverの実装
-4. Day83以降：RAG統合、回答への根拠付与、検索精度・回答品質の評価（既知の弱点4問を生成側でも再確認する）
-5. 評価セットは60問体制（言い換え版30問を2026-12-10に正式追加）。Chunking変更の判定は60問で行う
+1. Day81の完了確認（PostgreSQL起動、pgvector拡張、384次元Embeddingの保存・読み戻し、重複登録の制御、最低限の自動テスト）。Embeddingは確定したチャンク単位（採用方式）で保存する
+2. Day82：Vector Similarity SearchとRetrieverの実装（kはパラメータ化し、初期値5）
+3. Day83以降：RAG統合、回答への根拠付与、検索精度・回答品質の評価（既知の弱点4問を生成側でも再確認する）
+4. 評価セットは60問体制（言い換え版30問を2026-12-10に正式追加）。Chunking変更の判定は60問で行う
 
 ## 既知の課題
 
@@ -140,3 +140,7 @@ copy .env.example .env
 - Paragraph方式では、箇条書きを束ねた長い章チャンクが検索で薄まり、短い別章のチャンクに負けるケースがある。採用方式は見出し付与＋箇条書き分割で、言い換えでも最良だったが、短い質問と短い正解チャンクの組み合わせ（紙の用紙の問）など既知の弱点が4問残る。
 - LLMの `confidence` は生成された値であり、実測の正答確率ではない。信頼度として使うには別途キャリブレーションが必要。
 - Document Loader（PDF / Word / Excel別）の完成状況は未確認。API化・運用監視（FastAPI、認証、CI/CD、LLMOps）は将来の拡張候補。
+
+## ライセンス
+
+本リポジトリは個人の学習用であり、明示的なライセンスは付与していない（無断での利用・再配布は想定していない）。依存ライブラリとモデルは各ライセンスに従う：`sentence-transformers` と Embedding モデル `paraphrase-multilingual-MiniLM-L12-v2` は Apache-2.0、`anthropic` と `pydantic-settings` は MIT。評価用マニュアル（`eval/sample_manual.md`）は架空のサンプル文書である。

@@ -1,0 +1,22 @@
+{
+  "note": "Day80 evaluation cases (history only; decisions use eval/golden60.json)",
+  "document": "当社の有給休暇は勤怠管理システムから申請します。\n原則として休暇取得日の3営業日前までに上長へ申請してください。\n\n経費精算は経費精算システムから申請します。\n当月利用分は翌月5日までに申請する必要があります。\n\nWindowsパスワードを変更する場合は、\nCtrl+Alt+Deleteを押してパスワード変更を選択してください。\n\n在宅勤務を行う場合は、\n前営業日までに上長の承認を取得してください。",
+  "cases": [
+    {
+      "query": "有給休暇はどこから申請しますか？",
+      "expected": "勤怠管理システム"
+    },
+    {
+      "query": "経費精算の締切日はいつですか？",
+      "expected": "翌月5日"
+    },
+    {
+      "query": "Windowsパスワードの変更方法は？",
+      "expected": "Ctrl+Alt+Delete"
+    },
+    {
+      "query": "在宅勤務には誰の承認が必要ですか？",
+      "expected": "上長"
+    }
+  ]
+}

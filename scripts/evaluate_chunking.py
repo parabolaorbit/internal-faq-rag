@@ -1,120 +1,89 @@
-document = """
-当社の有給休暇は勤怠管理システムから申請します。
-原則として休暇取得日の3営業日前までに上長へ申請してください。
+"""Evaluate chunking strategies on the 60-question golden set.
 
-経費精算は経費精算システムから申請します。
-当月利用分は翌月5日までに申請する必要があります。
+Corpus: eval/sample_manual.md (fictional expense manual).
+Questions: eval/golden60.json (30 original + 30 paraphrase).
+A hit at k means a chunk from the expected chapter appears in the
+top-k retrieval results. The adopted strategy is
+HeadingBulletChunker with retrieval k=5 (decided 2026-12-10);
+acceptance: paraphrase Recall@1 >= 0.867 and Recall@5 = 1.000.
 
-Windowsパスワードを変更する場合は、
-Ctrl+Alt+Deleteを押してパスワード変更を選択してください。
-
-在宅勤務を行う場合は、
-前営業日までに上長の承認を取得してください。
+The Day80 4-question cases are kept in eval/day80_cases.json as
+history and are no longer used for decisions.
 """
 
-evaluation_cases = [
-    {
-        "query": "有給休暇はどこから申請しますか？",
-        "expected": "勤怠管理システム",
-    },
-    {
-        "query": "経費精算の締切日はいつですか？",
-        "expected": "翌月5日",
-    },
-    {
-        "query": "Windowsパスワードの変更方法は？",
-        "expected": "Ctrl+Alt+Delete",
-    },
-    {
-        "query": "在宅勤務には誰の承認が必要ですか？",
-        "expected": "上長",
-    },
-]
+import json
+import re
+import sys
+from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "src"))
+
+from faq_rag.chunker import HeadingBulletChunker, ParagraphChunker
 from faq_rag.embedding_client import EmbeddingClient
 from faq_rag.similarity import cosine_similarity
 
-def retrieve(
-        query: str,
-        chunks: list[str],
-        client: EmbeddingClient,
-) -> list[tuple[float, str]]:
-    query_vector = client.embed(query)
+ROOT = Path(__file__).resolve().parent.parent
+CHAPTER_RE = re.compile(r"第(\d+)章")
 
-    results = []
 
-    for chunk in chunks:
-        chunk_vector = client.embed(chunk)
+def chapter_of(chunk: str, fallback: int = 0) -> int:
+    match = CHAPTER_RE.search(chunk.split("\n")[0])
+    return int(match.group(1)) if match else fallback
 
-        score = cosine_similarity(
-            query_vector,
-            chunk_vector,
+
+def paragraph_chunks_with_chapter(text: str) -> list[tuple[int, str]]:
+    chunks = []
+    chapter = 0
+    for paragraph in ParagraphChunker().split(text):
+        match = CHAPTER_RE.search(paragraph)
+        if paragraph.startswith("#") and match:
+            chapter = int(match.group(1))
+        chunks.append((chapter, paragraph))
+    return chunks
+
+
+def evaluate(client, chunks, questions):
+    chunk_vectors = [(chapter, client.embed(text)) for chapter, text in chunks]
+    ranks = []
+    for question in questions:
+        query_vector = client.embed(question["question"])
+        scored = sorted(
+            chunk_vectors,
+            key=lambda item: cosine_similarity(query_vector, item[1]),
+            reverse=True,
         )
-        results.append((score, chunk))
-
-    return sorted(
-        results,
-        key=lambda item: item[0],
-        reverse=True,
-    )
-
-def evaluate_recall_at_k(
-        cases: list[dict[str, str]],
-        chunks: list[str],
-        client: EmbeddingClient,
-        k: int,
-) -> float:
-    hits = 0
-
-    for case in cases:
-        results = retrieve(
-            case["query"],
-            chunks,
-            client,
+        rank = next(
+            (i + 1 for i, (chapter, _) in enumerate(scored)
+             if chapter == question["expected_chapter"]),
+            None,
         )
+        ranks.append(rank)
+    n = len(ranks)
+    recall = lambda k: sum(1 for r in ranks if r and r <= k) / n
+    mrr = sum(1 / r for r in ranks if r) / n
+    return recall(1), recall(3), recall(5), mrr, ranks
 
-        top_chunks = [
-            chunk
-            for _, chunk in results[:k]
-        ]
 
-        if any(
-            case["expected"] in chunk
-            for chunk in top_chunks
-        ):
-            hits += 1
+def main() -> int:
+    manual = (ROOT / "eval" / "sample_manual.md").read_text(encoding="utf-8")
+    golden = json.loads((ROOT / "eval" / "golden60.json").read_text(encoding="utf-8"))
+    client = EmbeddingClient()
 
-    return hits / len(cases)
+    strategies = {
+        "paragraph": paragraph_chunks_with_chapter(manual),
+        "heading+bullet": [
+            (chapter_of(chunk), chunk)
+            for chunk in HeadingBulletChunker().split(manual)
+        ],
+    }
+    for name, chunks in strategies.items():
+        print(f"{name}: {len(chunks)} chunks")
+        for set_name in ("original", "paraphrase"):
+            r1, r3, r5, mrr, ranks = evaluate(client, chunks, golden[set_name])
+            print(f"  {set_name:10s} R@1={r1:.3f} R@3={r3:.3f} R@5={r5:.3f} "
+                  f"MRR={mrr:.3f} ranks={ranks}")
+    return 0
 
-from faq_rag.chunker import (
-    TextChunker,
-    ParagraphChunker,
-)
 
-strategies = {
-    "fixed_40_0": TextChunker(40, 0),
-    "fixed_80_0": TextChunker(80, 0),
-    "fixed_80_20": TextChunker(80, 20),
-    "fixed_160_20": TextChunker(160, 20),
-    "paragraph": ParagraphChunker(),
-}
-
-client = EmbeddingClient()
-
-for name, chunker in strategies.items():
-    chunks = chunker.split(document)
-
-    recall_1 = evaluate_recall_at_k(
-        evaluation_cases, chunks, client, 1
-    )
-
-    recall_3 = evaluate_recall_at_k(
-        evaluation_cases, chunks, client, 3
-    )
-
-    print(
-        f"{name:15s} "
-        f"chunks:{len(chunks):2d} "
-        f"Recall@1:{recall_1:.2f} "
-        f"Recall@3:{recall_3:.2f}"
-    )
+if __name__ == "__main__":
+    raise SystemExit(main())
