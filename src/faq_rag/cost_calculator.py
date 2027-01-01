@@ -1,5 +1,6 @@
 from dataclasses import dataclass
 
+
 @dataclass
 class TokenUsage:
     input_tokens: int
