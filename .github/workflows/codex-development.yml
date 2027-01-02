@@ -54,16 +54,28 @@ jobs:
           Path(os.environ["RUNNER_TEMP"], "prompt.txt").write_text(prompt)
           PY
           base=$(git rev-parse HEAD)
+          thread=""
+          codex exec resume --help > "$diag/resume-help.txt"
+          echo "Model: CLI default (actual model not verified)" > "$diag/model.txt"
           for attempt in 1 2 3; do
             status=0
-            codex exec --sandbox workspace-write -c 'approval_policy="never"' -c 'sandbox_workspace_write.network_access=false' --json - < "$RUNNER_TEMP/prompt.txt" > "$RUNNER_TEMP/codex-$attempt.jsonl" 2> "$RUNNER_TEMP/codex-$attempt.stderr" || status=$?
+            args=(exec --sandbox workspace-write -c 'approval_policy="never"' -c 'sandbox_workspace_write.network_access=false' --json)
+            if [ -n "$thread" ]; then args+=(resume "$thread"); fi
+            codex "${args[@]}" - < "$RUNNER_TEMP/prompt.txt" > "$RUNNER_TEMP/codex-$attempt.jsonl" 2> "$RUNNER_TEMP/codex-$attempt.stderr" || status=$?
+            next_thread=$(jq -Rr 'fromjson? | select(.type=="thread.started") | .thread_id // empty' "$RUNNER_TEMP/codex-$attempt.jsonl" | tail -1)
+            if [[ "$next_thread" =~ ^[a-zA-Z0-9-]+$ ]]; then thread="$next_thread"; fi
+            python scripts/harness_diagnostics.py "$RUNNER_TEMP/codex-$attempt.stderr" "$diag/stderr-$attempt.txt"
+            jq -Rr 'fromjson? | select(.type=="error" or .type=="turn.failed" or (.type=="item.completed" and .item.type=="agent_message")) | (.message // .error.message // .item.text // "")' "$RUNNER_TEMP/codex-$attempt.jsonl" > "$RUNNER_TEMP/messages.txt"
+            python scripts/harness_diagnostics.py "$RUNNER_TEMP/messages.txt" "$diag/messages-$attempt.txt"
             echo "Attempt $attempt: Codex exit $status" | tee -a "$diag/status.txt" >> "$GITHUB_STEP_SUMMARY"
             jq -Rrc 'fromjson? | {type: (if (.type|type) == "string" and (.type|test("^[a-z_.]+$")) then .type else "unknown" end), usage: (if .type == "turn.completed" then (.usage // {} | with_entries(select(.key|IN("input_tokens","cached_input_tokens","output_tokens","reasoning_output_tokens")) | select(.value|type=="number"))) else null end)}' "$RUNNER_TEMP/codex-$attempt.jsonl" > "$diag/events-$attempt.jsonl"
             jq -c 'select(.usage != null) | .usage' "$diag/events-$attempt.jsonl" >> "$GITHUB_STEP_SUMMARY"
             git add -A
             test "$(git rev-parse HEAD)" = "$base"
-            git diff --cached --quiet "$base" -- .github .codex .agents AGENTS.md scripts/setup-ci.sh scripts/quality-gate.sh compose.yaml
+            git diff --cached --quiet "$base" -- .github .codex .agents AGENTS.md scripts compose.yaml
             git diff --cached --stat "$base" > "$diag/changes-$attempt.txt"
+            git diff --cached --binary "$base" -- src tests README.md pyproject.toml > "$RUNNER_TEMP/review.patch"
+            python scripts/harness_diagnostics.py "$RUNNER_TEMP/review.patch" "$diag/review-$attempt.patch" --patch || echo "Review patch withheld"
             if [ "$status" -ne 0 ]; then exit "$status"; fi
             gate=0
             (unset CODEX_API_KEY; bash scripts/quality-gate.sh) > "$RUNNER_TEMP/gate-$attempt.log" 2>&1 || gate=$?
@@ -75,10 +87,12 @@ jobs:
           codes = re.findall(r"(?m)^([A-Z]+[0-9]{3,})\b", log)
           Path(sys.argv[2]).write_text("Exit: " + sys.argv[3] + "\nLint codes: " + ", ".join(codes) + "\n")
           PY
+            python scripts/harness_diagnostics.py "$RUNNER_TEMP/gate-$attempt.log" "$diag/gate-detail-$attempt.txt"
             cat "$diag/gate-$attempt.txt"
             if [ "$gate" -eq 0 ]; then break; fi
             if [ "$attempt" -eq 3 ]; then exit "$gate"; fi
-            python - "$RUNNER_TEMP/gate-$attempt.log" <<'PY'
+            if [ -z "$thread" ]; then echo "No resumable thread"; exit 1; fi
+            python - "$diag/gate-detail-$attempt.txt" <<'PY'
           import os, sys
           from pathlib import Path
           p = Path(os.environ["RUNNER_TEMP"], "prompt.txt")
@@ -133,7 +147,7 @@ jobs:
           git config user.email codex-ci@users.noreply.github.com
           git merge --no-edit "${{ github.sha }}"
           git apply --index "$RUNNER_TEMP/changes.patch"
-          git diff --cached --quiet HEAD -- .github .codex .agents AGENTS.md scripts/setup-ci.sh scripts/quality-gate.sh compose.yaml
+          git diff --cached --quiet HEAD -- .github .codex .agents AGENTS.md scripts compose.yaml
           git commit -m "Implement Day81 pgvector repository"
           git push origin HEAD:feature/day81-pgvector
           pr=$(gh pr list --head feature/day81-pgvector --base main --state open --json url --jq '.[0].url // empty')
