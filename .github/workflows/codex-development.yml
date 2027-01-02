@@ -29,7 +29,14 @@ jobs:
           if git show-ref --verify --quiet "refs/remotes/origin/$branch"; then
             git switch --detach "origin/$branch"
             echo "head=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+            branch="feature/issue-${{ github.event.issue.number }}"
+          if git show-ref --verify --quiet "refs/remotes/origin/$branch"; then
+            git switch --detach "origin/$branch"
+            echo "head=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
             git merge --no-edit "${{ github.sha }}"
+          else
+            echo "head=absent" >> "$GITHUB_OUTPUT"
+          fi
           else
             echo "head=absent" >> "$GITHUB_OUTPUT"
           fi
@@ -149,21 +156,10 @@ jobs:
           name: development-patch
           path: ${{ runner.temp }}
       - run: |
+          set -euo pipefail
           git config user.name codex-ci
           git config user.email codex-ci@users.noreply.github.com
-          git merge --no-edit "${{ github.sha }}"
-          git apply --index "$RUNNER_TEMP/changes.patch"
-          git diff --cached --quiet HEAD -- .github .codex .agents AGENTS.md scripts compose.yaml
-          git commit -m "Implement issue #${{ github.event.issue.number }}"
-          git push origin "HEAD:refs/heads/$branch"
-          pr=$(gh pr list --head "$branch" --base main --state open --json url --jq '.[0].url // empty')
-          number="${{ github.event.issue.number }}"
-          title=$(jq -r '.issue.title' "$GITHUB_EVENT_PATH")
-          printf 'Closes #%s\n\nQuality gate passed.\n\nRun: %s/%s/actions/runs/%s\n\nReview the changed files and diagnostic artifact for design, tests and limitations.\n' "$number" "$GITHUB_SERVER_URL" "$GITHUB_REPOSITORY" "$GITHUB_RUN_ID" > "$RUNNER_TEMP/pr-body.md"
-          if [ -z "$pr" ]; then
-            pr=$(gh pr create --draft --base main --head "$branch" --title "$title" --body-file "$RUNNER_TEMP/pr-body.md")
-          fi
-          gh issue comment "$number" --body "Quality gate passed: $pr"          branch="feature/issue-${{ github.event.issue.number }}"
+          branch="feature/issue-${{ github.event.issue.number }}"
           expected="${{ needs.develop.outputs.head }}"
           if git show-ref --verify --quiet "refs/remotes/origin/$branch"; then
             test "$(git rev-parse "origin/$branch")" = "$expected"
@@ -174,10 +170,13 @@ jobs:
           fi
           git apply --index "$RUNNER_TEMP/changes.patch"
           git diff --cached --quiet HEAD -- .github .codex .agents AGENTS.md scripts compose.yaml
-          git commit -m "Implement Day81 pgvector repository"
-          git push origin HEAD:feature/day81-pgvector
+          git commit -m "Implement issue #${{ github.event.issue.number }}"
+          git push origin "HEAD:refs/heads/$branch"
           pr=$(gh pr list --head "$branch" --base main --state open --json url --jq '.[0].url // empty')
+          number="${{ github.event.issue.number }}"
+          title=$(jq -r '.issue.title' "$GITHUB_EVENT_PATH")
+          printf 'Closes #%s\n\nQuality gate passed.\n\nRun: %s/%s/actions/runs/%s\n\nReview diagnostics for design and test details.\n' "$number" "$GITHUB_SERVER_URL" "$GITHUB_REPOSITORY" "$GITHUB_RUN_ID" > "$RUNNER_TEMP/pr-body.md"
           if [ -z "$pr" ]; then
-            pr=$(gh pr create --draft --base main --head "$branch" --title "Day81: pgvector repository" --body "Closes #27. Quality gate passed. Review design and test logs: ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}")
+            pr=$(gh pr create --draft --base main --head "$branch" --title "$title" --body-file "$RUNNER_TEMP/pr-body.md")
           fi
-          gh issue comment 27 --body "Day81 quality gate passed: $pr"
+          gh issue comment "$number" --body "Quality gate passed: $pr"
