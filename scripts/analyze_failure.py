@@ -34,7 +34,7 @@ def main():
     run = event["workflow_run"]
     repo = os.environ["GITHUB_REPOSITORY"]
     run_id = int(run["id"])
-    if run["name"] != "Codex Day81 PoC" or run["conclusion"] != "failure":
+    if run["name"] != "Codex Development" or run["conclusion"] != "failure":
         raise SystemExit("Unexpected workflow event")
     jobs = json.loads(gh("api", f"repos/{repo}/actions/runs/{run_id}/jobs?per_page=100"))["jobs"]
     failed = [j for j in jobs if j["conclusion"] == "failure"]
@@ -61,8 +61,10 @@ def main():
     lines += ["", "自動修正・再実行・Mergeは行いません。原因候補は確定診断ではありません。"]
     report = "\n".join(lines)
     Path("failure-report.md").write_text(report, encoding="utf-8")
-    # Current development workflow is explicitly scoped to issue 27.
-    gh("issue", "comment", "27", "--repo", repo, "--body-file", "failure-report.md")
+    match = re.fullmatch(r"Codex issue #([1-9][0-9]*)", run.get("display_title", ""))
+    if not match or run.get("event") != "issue_comment":
+        raise SystemExit("Cannot identify target issue safely")
+    gh("issue", "comment", match.group(1), "--repo", repo, "--body-file", "failure-report.md")
 
 if __name__ == "__main__":
     main()
