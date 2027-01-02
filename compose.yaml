@@ -1,0 +1,20 @@
+services:
+  db:
+    image: pgvector/pgvector:pg16
+    container_name: faq-rag-db
+    environment:
+      POSTGRES_USER: faq_user
+      POSTGRES_PASSWORD: faq_password
+      POSTGRES_DB: faq_rag
+    ports:
+      - "127.0.0.1:5433:5432"
+    volumes:
+      - faq_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U faq_user -d faq_rag"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+volumes:
+  faq_pgdata:
