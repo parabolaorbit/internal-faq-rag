@@ -1,13 +1,13 @@
 from pathlib import Path
+from typing import ClassVar
 
 from faq_rag.prompt_types import PromptType
-
 
 PROMPTS_DIR = Path(__file__).resolve().parent / "prompts"
 
 
 class PromptBuilder:
-    PROMPT_FILES = {
+    PROMPT_FILES: ClassVar[dict[PromptType, str]] = {
         PromptType.FAQ: "faq_prompt.txt",
         PromptType.BEGINNER: "beginner_prompt.txt",
         PromptType.BULLET: "bullet_prompt.txt",

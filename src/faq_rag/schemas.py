@@ -2,6 +2,7 @@ from typing import Literal
 
 from pydantic import BaseModel, Field
 
+
 class FAQAnswer(BaseModel):
     answer: str = Field(
         description="ユーザー質問への回答"
