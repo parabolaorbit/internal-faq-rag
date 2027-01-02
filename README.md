@@ -140,3 +140,44 @@ copy .env.example .env
 - Paragraph方式では、箇条書きを束ねた長い章チャンクが検索で薄まり、短い別章のチャンクに負けるケースがある。採用方式は見出し付与＋箇条書き分割で、言い換えでも最良だったが、短い質問と短い正解チャンクの組み合わせ（紙の用紙の問）など既知の弱点が4問残る。
 - LLMの `confidence` は生成された値であり、実測の正答確率ではない。信頼度として使うには別途キャリブレーションが必要。
 - Document Loader（PDF / Word / Excel別）の完成状況は未確認。API化・運用監視（FastAPI、認証、CI/CD、LLMOps）は将来の拡張候補。
+
+## Day81 — PostgreSQL 16 + pgvector 永続化（実DB検証待ち）
+
+上部の進捗は2026年12月時点の記録。現在は既存の compose.yaml と
+`faq_rag.vector_repository` を使用する。Windows PowerShell でリポジトリ直下から実行する。
+Docker Desktop と Python 3.11 以上が必要。接続先は開発専用DBを使用する。
+
+```powershell
+docker compose up -d --wait db
+docker compose exec db pg_isready -U faq_user -d faq_rag
+py -3.11 -m venv .venv
+.\.venv\Scripts\Activate.ps1
+python -m pip install -e . pytest ruff
+$env:DATABASE_URL = 'postgresql://faq_user@127.0.0.1:5433/faq_rag'
+$env:PGPASSWORD = [Net.NetworkCredential]::new('', (Read-Host 'Compose DB password' -AsSecureString)).Password
+@'
+from faq_rag.vector_repository import VectorRecord, VectorRepository
+repo = VectorRepository()
+repo.initialize()
+record = VectorRecord("demo", "001", "FAQ", [1.0] + [0.0] * 383)
+repo.save(record)
+assert repo.get("demo", "001") == record
+print("OK")
+'@ | python -
+docker compose exec db psql -U faq_user -d faq_rag -c "SELECT version(), extversion FROM pg_extension WHERE extname='vector';"
+python -m pytest -q tests --ignore-glob='*integration*'
+python -m pytest -q tests -k integration
+Remove-Item Env:PGPASSWORD
+docker compose down
+```
+
+Ubuntu CI では既存の PostgreSQL 16 + pgvector サービスの起動を待ち、
+接続先を DATABASE_URL に設定して上記の pytest 2 コマンドを .venv で実行する。
+Compose を使う場合は同じ起動コマンドとホスト側ポート 5433 を使う。
+統合テストは自動で initialize() を実行し、UUID ごとのテスト行を削除する。
+DB 未設定・接続失敗時もスキップしない。固定ベクトルのためモデル取得や Claude API は不要。
+
+- initialize() は vector 拡張と faq_chunks を未作成の場合に作成する。作成権限が必要。既存スキーマの移行は行わない。
+- 文書IDとチャンクIDの組を呼び出し側で固定する。同じ組の再登録は本文とベクトルを一括更新する。get() は該当なしなら None を返す。
+- save() は空白のみのID・本文、384次元以外（空を含む）、非有限値を ValueError とする。EmbeddingClient.embed() の戻り値をそのまま渡せる。保存精度は単精度。
+- 操作ごとに接続し、DB エラー時はトランザクションをロールバックして psycopg の例外を呼び出し元に返す。自動再試行、類似度検索、RAG 連携は対象外。Compose の名前付きボリュームには停止後もデータが残る。
