@@ -1,7 +1,7 @@
 name: Development Failure Analysis
 on:
   workflow_run:
-    workflows: ["Codex Day81 PoC"]
+    workflows: ["Codex Development"]
     types: [completed]
 permissions:
   actions: read
